@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Письмо по движению руки</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600;7..72,700&family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf7,#0f1217);--ink:light-dark(#10131a,#e9e7e0);--mute:light-dark(#5a5f6b,#9aa0ab);
+--red:light-dark(#c1121f,#ff5a5f);--blue:light-dark(#0b4f8a,#6fb3ff);
+--grid:light-dark(#c9d6e6,#1f2733);--card:light-dark(#fff,#161a21);--line:light-dark(#d9d6cc,#2c313b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Literata,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,7.5vw,44px)}h2{font-size:22px}h3{font-size:18px}
+p{margin:.5em 0}
+header,main{max-width:760px;margin:0 auto;padding:0 16px}
+header{padding-top:20px}
+header p{color:var(--mute);margin:.4em 0 12px}
+.tabs{display:flex;gap:8px;margin:8px 0 12px}
+.tabs button{flex:1}
+.tabs button[aria-pressed=false]{background:transparent;color:var(--ink)}
+button,.btn{font:600 16px/1.2 "Golos Text",system-ui,sans-serif;min-height:48px;padding:12px 16px;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button.alt{background:transparent;color:var(--ink)}
+button.red{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.row>*{flex:1 1 140px}
+#vbox{position:relative;margin:0 auto;border-radius:12px;overflow:hidden;background:#000;display:none}
+#vbox video{display:block;width:100%;height:auto}
+#vbox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#vbox.mirror video,#vbox.mirror canvas{transform:scaleX(-1)}
+#state{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.65);color:#fff;font-size:14px;font-weight:600;padding:4px 10px;border-radius:20px;pointer-events:none}
+#state.down{background:var(--red)}
+.paper{background:#fff;border-radius:12px;border:1px solid var(--line);
+ background-image:linear-gradient(var(--grid) 1px,transparent 1px);background-size:100% 32px;position:relative}
+#ink{display:block;width:100%;height:clamp(150px,28vh,240px)}
+.paper .lab{position:absolute;left:12px;top:8px;font-size:13px;color:#5a5f6b;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+textarea{width:100%;min-height:110px;font:22px/1.4 Literata,Georgia,serif;padding:12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+select{font:16px "Golos Text",system-ui,sans-serif;min-height:48px;padding:8px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.tog{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}
+.tog input{width:22px;height:22px;accent-color:var(--red)}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+.note{font-size:14px;color:var(--mute)}
+.warn{border-left:4px solid var(--red);padding:8px 12px;background:light-dark(#f6e6e3,#24191b);border-radius:6px;font-size:15px}
+#last{font:600 28px/1.2 Literata,Georgia,serif;min-height:34px;margin:6px 0}
+.steps{margin:.4em 0;padding-left:1.2em}.steps li{margin:.3em 0}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.hide{display:none!important}
+.back{font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+ <p class="back"><a href="../" style="color:inherit">← Полиграф</a></p>
+ <h1>Письмо по движению руки</h1>
+ <p>Камера следит за пальцем или ручкой, а страница восстанавливает и читает написанное, не видя самого текста.</p>
+ <div class="tabs" role="group" aria-label="Режим">
+  <button id="m-air" aria-pressed="true">Палец в воздухе</button>
+  <button id="m-pen" aria-pressed="false">Ручка по бумаге</button>
+ </div>
+</header>
+<main>
+ <div id="howto" class="card"></div>
+ <div id="vbox"><video id="vid" playsinline muted></video><canvas id="ov"></canvas><div id="state">Перо поднято</div></div>
+ <div class="row" id="camrow">
+  <button class="red" id="camon">Включить камеру</button>
+ </div>
+ <div class="row hide" id="camctl">
+  <button class="alt" id="flip">Сменить камеру</button>
+  <button class="alt" id="rot">Повернуть ↻</button>
+  <button class="alt" id="camoff">Выключить</button>
+ </div>
+ <p id="msg" class="note" aria-live="polite">Загружаю модель руки…</p>
+
+ <div class="paper" style="margin-top:12px"><span class="lab">Восстановлено по движению</span><canvas id="ink"></canvas></div>
+ <div class="row">
+  <button class="red" id="read">Распознать</button>
+  <button class="alt" id="undo">Убрать штрих</button>
+  <button class="alt" id="wipe">Стереть</button>
+ </div>
+ <div class="card">
+  <p class="note">Распознано последним</p>
+  <div id="last">—</div>
+  <label class="f" for="out">Весь текст (можно поправить вручную)</label>
+  <textarea id="out" placeholder="Здесь появится текст"></textarea>
+  <div class="row"><button class="alt" id="copy">Копировать</button><button class="alt" id="space">Пробел</button><button class="alt" id="clr">Очистить текст</button></div>
+ </div>
+ <div class="card">
+  <h3>Настройки</h3>
+  <div class="row">
+   <label class="f">Язык<select id="lang"><option value="rus">Русский</option><option value="eng">English</option><option value="rus+eng">Оба</option></select></label>
+  </div>
+  <label class="tog"><input type="checkbox" id="auto" checked> Распознавать автоматически, когда рука замерла на 2 секунды</label>
+  <div id="pensets">
+   <label class="f" for="src">Что отслеживать</label>
+   <select id="src" style="width:100%"><option value="hand">Пальцы, держащие ручку (без метки)</option><option value="color">Цветную метку на ручке</option></select>
+   <label class="f" style="margin-top:10px" for="pause">Пауза, которая поднимает или опускает перо: <b id="pausev">400 мс</b></label>
+   <input type="range" id="pause" min="200" max="900" step="50" value="400">
+  </div>
+ </div>
+ <details class="card">
+  <summary>Как это работает и что ограничивает точность</summary>
+  <p>Камера находит руку (21 точка, библиотека MediaPipe) или цветную метку и записывает путь кончика пальца или ручки. Из этих путей рисуются буквы, и распознаватель текста Tesseract читает рисунок. Всё считается на телефоне, видео никуда не отправляется.</p>
+  <p><b>Мелкий почерк не прочитать.</b> Камера различает движения примерно с точностью до сантиметра, поэтому буквы должны быть крупными, от 5 см.</p>
+  <p><b>Камера не видит, касается ли ручка бумаги.</b> Поэтому в режиме ручки отрыв задаётся паузой: замерли — перо поднято, переместились к началу следующего штриха, замерли — перо опущено. Иначе все буквы соединятся лишними линиями.</p>
+  <p>Лучше всего читаются печатные буквы по одному слову. Слитная пропись распознаётся плохо.</p>
+ </details>
+ <p class="note" style="margin:24px 0 40px">Распознаватель текста загружается при первом нажатии «Распознать»: около 6 МБ.</p>
+</main>
+
+<script src="tess/tesseract.min.js"></script>
+<script type="module">
+import {HandLandmarker, FilesetResolver} from "../vision_bundle.mjs";
+{
+const $ = id => document.getElementById(id);
+const vid = $('vid'), ov = $('ov'), oc = ov.getContext('2d'), ink = $('ink'), ic = ink.getContext('2d');
+const store = (k, v) => { try{ localStorage.setItem('pismo-' + k, v); }catch(e){} };
+const load = k => { try{ return localStorage.getItem('pismo-' + k); }catch(e){ return null; } };
+
+const st = {mode:'air', src:'hand', pause:400, auto:true, lang:'rus', rot:0, facing:'user',
+  stream:null, down:false, strokes:[], cur:null, hist:[], lastDraw:0, target:null,
+  gest:{n:0, want:false}, sm:null, ocrBusy:false, armed:false};
+let hands = null, worker = null, workerLang = '';
+
+/* ---------- settings ---------- */
+const savedOut = load('out'); if(savedOut) $('out').value = savedOut;
+const savedLang = load('lang'); if(savedLang){ st.lang = savedLang; $('lang').value = savedLang; }
+$('out').oninput = () => store('out', $('out').value);
+$('lang').onchange = () => { st.lang = $('lang').value; store('lang', st.lang); };
+$('auto').onchange = () => st.auto = $('auto').checked;
+$('src').onchange = () => { st.src = $('src').value; st.target = null; resetPen(); howto(); };
+$('pause').oninput = () => { st.pause = +$('pause').value; $('pausev').textContent = st.pause + ' мс'; };
+
+function setMode(m){
+  st.mode = m; $('m-air').setAttribute('aria-pressed', m === 'air'); $('m-pen').setAttribute('aria-pressed', m === 'pen');
+  $('pensets').classList.toggle('hide', m !== 'pen');
+  st.target = null; resetPen(); howto();
+  if(st.stream){ const f = m === 'air' ? 'user' : 'environment'; if(f !== st.facing){ st.facing = f; restartCam(); } }
+  else st.facing = m === 'air' ? 'user' : 'environment';
+}
+$('m-air').onclick = () => setMode('air');
+$('m-pen').onclick = () => setMode('pen');
+
+function howto(){
+  const h = $('howto');
+  if(st.mode === 'air') h.innerHTML = `<h3>Пишите пальцем в воздухе</h3><ol class="steps">
+    <li>Включите фронтальную камеру, рука в 40–60 см от экрана.</li>
+    <li><b>Поднят только указательный палец</b> — перо пишет.</li>
+    <li><b>Подняты указательный и средний</b> (знак «V») — перо поднято, можно перенести руку к следующей букве.</li>
+    <li>Пишите крупно, печатными буквами, одно слово за раз. Когда слово готово, покажите «V» или уберите руку на 2 секунды — оно распознается.</li></ol>`;
+  else if(st.src === 'hand') h.innerHTML = `<h3>Пишите ручкой по бумаге</h3><ol class="steps">
+    <li>Положите телефон или закрепите его так, чтобы основная камера видела лист и руку сверху. Кнопка «Повернуть» выравнивает ориентацию.</li>
+    <li>Камера следит за пальцами, которые держат ручку. Пишите <b>крупно</b> (буквы от 5 см), печатными буквами.</li>
+    <li><b>Замерли на полсекунды — перо поднялось.</b> Перенесите руку к началу следующего штриха и снова замрите — перо опустилось. Индикатор на видео показывает состояние.</li></ol>`;
+  else h.innerHTML = `<h3>Ручка с цветной меткой</h3><ol class="steps">
+    <li>Наклейте у кончика ручки яркую метку: кусочек цветной изоленты или стикера (лучше красный, синий или зелёный, не похожий на фон).</li>
+    <li>Включите камеру и <b>коснитесь метки на видео</b>, чтобы страница запомнила её цвет.</li>
+    <li>Пишите крупно. <b>Замерли — перо поднялось</b>, перенесли руку, <b>замерли — опустилось</b>.</li></ol>`;
+}
+
+/* ---------- model ---------- */
+(async () => {
+  try{
+    const fs = await FilesetResolver.forVisionTasks(new URL('../wasm', location.href).href.replace(/\/$/, ''));
+    const opts = d => ({baseOptions:{modelAssetPath:'./hand_landmarker.task', delegate:d}, runningMode:'VIDEO', numHands:1, minHandDetectionConfidence:.5, minTrackingConfidence:.5});
+    try{ hands = await HandLandmarker.createFromOptions(fs, opts('GPU')); }catch(e){ hands = await HandLandmarker.createFromOptions(fs, opts('CPU')); }
+    msg('Модель готова. Включите камеру.');
+  }catch(e){ msg('Не удалось загрузить модель руки: ' + (e.message || e), true); }
+})();
+function msg(t, bad){ const m = $('msg'); m.textContent = t; m.className = bad ? 'warn' : 'note'; }
+
+/* ---------- camera ---------- */
+async function startCam(){
+  if(!navigator.mediaDevices?.getUserMedia){ msg('Этот браузер не даёт доступ к камере.', true); return; }
+  $('camon').disabled = true;
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:st.facing, width:{ideal:960}, height:{ideal:720}, frameRate:{ideal:30}}});
+    st.stream = stream; vid.srcObject = stream; await vid.play();
+    ov.width = vid.videoWidth; ov.height = vid.videoHeight;
+    $('vbox').style.display = 'block';
+    $('vbox').style.maxWidth = `calc(62vh * ${vid.videoWidth / vid.videoHeight})`;
+    $('vbox').classList.toggle('mirror', st.facing === 'user');
+    $('camrow').classList.add('hide'); $('camctl').classList.remove('hide');
+    $('vbox').scrollIntoView({behavior:'smooth', block:'start'});
+    msg(st.mode === 'pen' && st.src === 'color' ? 'Коснитесь цветной метки на видео.' : 'Камера включена. Можно писать.');
+    loop(stream);
+  }catch(e){
+    msg(e && e.name === 'NotAllowedError' ? 'Доступ к камере запрещён. Разрешите его в настройках браузера.' : 'Не удалось включить камеру: ' + (e.message || e), true);
+  }
+  $('camon').disabled = false;
+}
+function stopCam(){
+  st.stream?.getTracks().forEach(t => t.stop()); st.stream = null; vid.srcObject = null;
+  $('vbox').style.display = 'none'; $('camrow').classList.remove('hide'); $('camctl').classList.add('hide');
+  endStroke();
+}
+function restartCam(){ stopCam(); startCam(); }
+$('camon').onclick = startCam;
+$('camoff').onclick = stopCam;
+$('flip').onclick = () => { st.facing = st.facing === 'user' ? 'environment' : 'user'; restartCam(); };
+$('rot').onclick = () => { st.rot = (st.rot + 90) % 360; drawInk(); };
+
+/* ---------- colour marker ---------- */
+const sc = document.createElement('canvas'), sx = sc.getContext('2d', {willReadFrequently:true});
+function hsv(r, g, b){
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if(d){ h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if(h < 0) h += 360; }
+  return [h, mx ? d / mx : 0, mx];
+}
+ov.addEventListener('pointerdown', e => {
+  if(!(st.mode === 'pen' && st.src === 'color') || !st.stream) return;
+  const r = ov.getBoundingClientRect();
+  let nx = (e.clientX - r.left) / r.width; const ny = (e.clientY - r.top) / r.height;
+  if(st.facing === 'user') nx = 1 - nx;
+  const W = 240, H = Math.round(240 * vid.videoHeight / vid.videoWidth);
+  sc.width = W; sc.height = H; sx.drawImage(vid, 0, 0, W, H);
+  const cx = Math.round(nx * W), cy = Math.round(ny * H), d = sx.getImageData(Math.max(0, cx - 3), Math.max(0, cy - 3), 7, 7).data;
+  let R = 0, G = 0, B = 0, n = d.length / 4; for(let i = 0; i < d.length; i += 4){ R += d[i]; G += d[i+1]; B += d[i+2]; }
+  const [h, s, v] = hsv(R / n, G / n, B / n);
+  if(s < .25){ msg('Цвет слишком бледный или серый. Нужна яркая цветная метка.', true); return; }
+  st.target = {h, s, v}; st.last = null; resetPen();
+  msg('Цвет метки запомнен. Замрите на полсекунды, чтобы опустить перо, и пишите.');
+});
+function findMarker(){
+  const W = 240, H = Math.round(240 * vid.videoHeight / vid.videoWidth);
+  sc.width = W; sc.height = H; sx.drawImage(vid, 0, 0, W, H);
+  const d = sx.getImageData(0, 0, W, H).data, t = st.target;
+  let sxs = 0, sys = 0, n = 0;
+  const L = st.last, rad = L ? W * .25 : 1e9;
+  for(let y = 0; y < H; y++) for(let x = 0; x < W; x++){
+    if(L && Math.abs(x - L.x) > rad || L && Math.abs(y - L.y) > rad) continue;
+    const i = (y * W + x) * 4, [h, s, v] = hsv(d[i], d[i+1], d[i+2]);
+    let dh = Math.abs(h - t.h); if(dh > 180) dh = 360 - dh;
+    if(dh < 16 && s > Math.max(.3, t.s * .55) && v > Math.max(.2, t.v * .45)){ sxs += x; sys += y; n++; }
+  }
+  if(n < 4){ st.last = null; return null; }
+  st.last = {x: sxs / n, y: sys / n};
+  return {x: sxs / n / W * vid.videoWidth, y: sys / n / H * vid.videoHeight};
+}
+
+/* ---------- tracking loop ---------- */
+let lastTs = 0;
+function loop(stream){
+  const step = () => {
+    if(st.stream !== stream) return;
+    if(vid.readyState >= 2) track(performance.now());
+    sched();
+  };
+  const sched = () => vid.requestVideoFrameCallback ? vid.requestVideoFrameCallback(step) : requestAnimationFrame(step);
+  sched();
+}
+const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function track(now){
+  let pt = null, gestDown = null;
+  if(st.mode === 'pen' && st.src === 'color'){
+    if(st.target) pt = findMarker();
+  } else if(hands){
+    const ts = lastTs = Math.max(lastTs + 1, now);
+    let r = null; try{ r = hands.detectForVideo(vid, ts); }catch(e){}
+    const lm = r?.landmarks?.[0];
+    if(lm){
+      const P = i => ({x: lm[i].x * vid.videoWidth, y: lm[i].y * vid.videoHeight});
+      if(st.mode === 'air'){
+        pt = P(8);
+        const w = P(0), ext = (tip, pip) => D(w, P(tip)) > D(w, P(pip)) * 1.12;
+        gestDown = ext(8, 6) && !ext(12, 10);
+      } else {
+        const a = P(4), b = P(8); pt = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
+      }
+    }
+  }
+  if(pt){
+    // adaptive smoothing: steadier when slow, responsive when fast
+    if(st.sm){ const sp = D(pt, st.sm), k = Math.min(.85, .3 + sp / 40); st.sm = {x: st.sm.x + (pt.x - st.sm.x) * k, y: st.sm.y + (pt.y - st.sm.y) * k}; }
+    else st.sm = {...pt};
+    pt = {...st.sm, t: now};
+  } else st.sm = null;
+
+  if(!pt){ if(st.down) setDown(false); if(st.hist.length){ st.hist = []; st.armed = false; } }
+  else if(st.mode === 'air'){
+    // require two frames in a row before switching to avoid flicker
+    if(gestDown === st.gest.want) st.gest.n++; else { st.gest.want = gestDown; st.gest.n = 1; }
+    if(st.gest.n >= 2 && gestDown !== st.down) setDown(gestDown, pt);
+  } else pauseRule(pt);
+
+  if(pt && st.down) addPoint(pt);
+  if(pt){ st.hist.push(pt); while(st.hist.length && now - st.hist[0].t > 1200) st.hist.shift(); }
+  drawOverlay(pt);
+
+  if(st.auto && !st.down && st.strokes.length && now - st.lastDraw > 2000 && !st.ocrBusy) recognize();
+}
+function pauseRule(pt){
+  const thr = Math.max(6, .012 * vid.videoWidth);
+  const win = st.hist.filter(p => pt.t - p.t <= st.pause);
+  const covered = win.length && pt.t - win[0].t >= st.pause * .9;
+  const still = covered && win.every(p => D(p, pt) < thr);
+  if(!still && st.hist.length && D(st.hist[st.hist.length - 1], pt) > 0) {
+    const moved = st.hist.some(p => pt.t - p.t <= st.pause && D(p, pt) > thr * 2.5);
+    if(moved) st.armed = true;
+  }
+  if(still && st.armed){ st.armed = false; setDown(!st.down, pt); if(navigator.vibrate) try{ navigator.vibrate(30); }catch(e){} }
+}
+function setDown(v, pt){
+  st.down = v;
+  const s = $('state'); s.textContent = v ? 'Пишу' : 'Перо поднято'; s.classList.toggle('down', v);
+  if(v){ st.cur = []; st.strokes.push(st.cur); if(pt) st.cur.push({x:pt.x, y:pt.y}); }
+  else endStroke();
+}
+function endStroke(){
+  if(st.cur && st.cur.length < 2) st.strokes.splice(st.strokes.indexOf(st.cur), 1);
+  st.cur = null; st.down = false;
+  const s = $('state'); s.textContent = 'Перо поднято'; s.classList.remove('down');
+  drawInk();
+}
+function addPoint(pt){
+  const c = st.cur; if(!c) return;
+  const last = c[c.length - 1];
+  if(!last || D(last, pt) > 1.5){ c.push({x:pt.x, y:pt.y}); st.lastDraw = pt.t; drawInk(); }
+  else st.lastDraw = pt.t;
+}
+function resetPen(){ st.down = false; st.cur = null; st.armed = false; st.hist = []; st.sm = null; const s = $('state'); s.textContent = 'Перо поднято'; s.classList.remove('down'); }
+
+/* ---------- drawing ---------- */
+function path(ctx, pts, map){
+  ctx.beginPath();
+  const q = pts.map(map);
+  ctx.moveTo(q[0].x, q[0].y);
+  for(let i = 1; i < q.length - 1; i++){ const mx = (q[i].x + q[i+1].x) / 2, my = (q[i].y + q[i+1].y) / 2; ctx.quadraticCurveTo(q[i].x, q[i].y, mx, my); }
+  if(q.length > 1) ctx.lineTo(q[q.length - 1].x, q[q.length - 1].y);
+  ctx.stroke();
+}
+function drawOverlay(pt){
+  oc.clearRect(0, 0, ov.width, ov.height);
+  oc.lineCap = oc.lineJoin = 'round'; oc.strokeStyle = 'rgba(255,90,95,.9)'; oc.lineWidth = Math.max(3, ov.width / 160);
+  for(const s of st.strokes) if(s.length > 1) path(oc, s, p => p);
+  if(pt){
+    oc.beginPath(); oc.arc(pt.x, pt.y, Math.max(8, ov.width / 60), 0, 7);
+    oc.fillStyle = st.down ? '#ff5a5f' : 'rgba(255,255,255,.85)'; oc.fill();
+    oc.lineWidth = 3; oc.strokeStyle = '#000'; oc.stroke();
+  }
+}
+// strokes are kept in camera pixels; this turns them the way the person reads them
+function oriented(){
+  const W = vid.videoWidth || 640, H = vid.videoHeight || 480, mir = st.facing === 'user';
+  return st.strokes.filter(s => s.length > 1).map(s => s.map(p => {
+    let x = mir ? W - p.x : p.x, y = p.y;
+    for(let r = 0; r < st.rot; r += 90){ const nx = -y, ny = x; x = nx; y = ny; }
+    return {x, y};
+  }));
+}
+function fit(strokes, w, h, pad){
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for(const s of strokes) for(const p of s){ x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  const bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1), k = Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh);
+  const ox = (w - bw * k) / 2, oy = (h - bh * k) / 2;
+  return {map: p => ({x: ox + (p.x - x0) * k, y: oy + (p.y - y0) * k}), k, bw, bh};
+}
+function drawInk(){
+  const r = ink.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  ink.width = Math.round(r.width * dpr); ink.height = Math.round(r.height * dpr);
+  ic.clearRect(0, 0, ink.width, ink.height);
+  const S = oriented(); if(!S.length) return;
+  const f = fit(S, ink.width, ink.height, 28 * dpr);
+  ic.lineCap = ic.lineJoin = 'round'; ic.strokeStyle = '#0b4f8a'; ic.lineWidth = Math.max(3 * dpr, Math.min(9 * dpr, f.bh * f.k * .06));
+  for(const s of S) path(ic, s, f.map);
+}
+new ResizeObserver(drawInk).observe(ink);
+
+/* ---------- recognition ---------- */
+async function getWorker(){
+  if(worker && workerLang === st.lang) return worker;
+  msg('Загружаю распознаватель текста…');
+  if(!worker){
+    worker = await Tesseract.createWorker(st.lang, 1, {
+      workerPath: new URL('tess/worker.min.js', location.href).href,
+      corePath: new URL('tess/core', location.href).href,
+      langPath: new URL('tess/lang', location.href).href,
+      logger: m => { if(m.status && m.progress != null && /load|init/.test(m.status)) msg(`Распознаватель: ${Math.round(m.progress * 100)}%`); }
+    });
+  } else await worker.reinitialize(st.lang);
+  await worker.setParameters({tessedit_pageseg_mode: '7', preserve_interword_spaces: '1'});
+  workerLang = st.lang;
+  return worker;
+}
+function ocrCanvas(){
+  const S = oriented(); if(!S.length) return null;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for(const s of S) for(const p of s){ x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+  const bh = Math.max(y1 - y0, 1), bw = Math.max(x1 - x0, 1), k = 110 / bh, pad = 50;
+  const c = document.createElement('canvas'); c.width = Math.min(4000, Math.round(bw * k + 2 * pad)); c.height = Math.round(bh * k + 2 * pad);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#000'; g.lineWidth = 9;
+  const kk = Math.min(k, (c.width - 2 * pad) / bw);
+  for(const s of S) path(g, s, p => ({x: pad + (p.x - x0) * kk, y: pad + (p.y - y0) * k}));
+  return c;
+}
+async function recognize(){
+  if(st.ocrBusy) return;
+  const c = ocrCanvas(); if(!c){ msg('Пока нечего распознавать: напишите что-нибудь.'); return; }
+  st.ocrBusy = true; $('read').disabled = true;
+  try{
+    const w = await getWorker();
+    msg('Распознаю…');
+    const {data} = await w.recognize(c);
+    const text = (data.text || '').replace(/\s+/g, ' ').trim();
+    $('last').textContent = text || 'не удалось прочитать';
+    if(text){
+      const o = $('out'); o.value = (o.value && !/\s$/.test(o.value) ? o.value + ' ' : o.value) + text + ' '; store('out', o.value);
+      msg(`Распознано (уверенность ${Math.round(data.confidence || 0)}%). Пишите следующее слово.`);
+    } else msg('Не удалось прочитать. Пишите крупнее и печатными буквами.', true);
+    st.strokes = []; st.cur = null; if(st.down){ st.cur = []; st.strokes.push(st.cur); } drawInk();
+  }catch(e){ msg('Ошибка распознавания: ' + (e.message || e), true); }
+  st.ocrBusy = false; $('read').disabled = false;
+}
+$('read').onclick = recognize;
+$('undo').onclick = () => { if(st.down) endStroke(); st.strokes.pop(); drawInk(); };
+$('wipe').onclick = () => { st.strokes = []; st.cur = null; if(st.down) endStroke(); drawInk(); };
+$('copy').onclick = async () => { try{ await navigator.clipboard.writeText($('out').value); $('copy').textContent = 'Скопировано'; setTimeout(() => $('copy').textContent = 'Копировать', 1500); }catch(e){ $('out').select(); } };
+$('space').onclick = () => { const o = $('out'); o.value += ' '; store('out', o.value); };
+$('clr').onclick = () => { $('out').value = ''; $('last').textContent = '—'; store('out', ''); };
+
+window.__pismo = st; // for testing
+howto(); $('pensets').classList.add('hide');
+}
+</script>
+</body>
+</html>
