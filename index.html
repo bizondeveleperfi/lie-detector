@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Полиграф по мимике</title>
-<meta name="claude:search" content="Шуточный полиграф для телефона: человек отвечает на вопросы перед живой камерой или записывает видео, а страница по мимике считает уровень волнения по сравнению со спокойным состоянием. Похоже на ленту детектора лжи с перьями-самописцами на миллиметровке. Анализ идёт в браузере, по морганию, взгляду, губам, движению головы и микровыражениям.">
+<meta name="claude:search" content="Шуточный полиграф для телефона: человек отвечает на вопросы перед живой камерой с микрофоном или записывает видео, а страница считает уровень волнения по сравнению со спокойным состоянием. Похоже на ленту детектора лжи с перьями-самописцами на миллиметровке. Анализ идёт в браузере: моргание, взгляд, мимика, движения головы, паузы, высота и темп голоса.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600;7..72,700&family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -60,6 +60,8 @@ input[type=text]{width:100%;font:16px "Golos Text",system-ui,sans-serif;padding:
 .hist button{justify-content:space-between;text-align:start;background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}
 .hist button b{font-family:Literata,serif}
 .warn{border-left:4px solid var(--red);padding:8px 12px;background:var(--grid2);border-radius:6px;font-size:15px}
+.tog{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:12px;font-size:15px}.tog input{width:22px;height:22px;accent-color:var(--red)}
+h3.grp{margin:18px 0 4px}
 .steps{display:flex;gap:6px;margin:0 0 10px}
 .steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}
 .steps i.on{background:var(--red)}
@@ -69,14 +71,14 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 </head>
 <body>
 <header>
- <h1>Полиграф по мимике</h1>
- <p>Включите камеру, задайте вопрос, и перья покажут, насколько человек волнуется.</p>
+ <h1>Полиграф: лицо, глаза, голос</h1>
+ <p>Включите камеру и микрофон, задайте вопрос, и перья покажут, насколько человек волнуется.</p>
 </header>
 <div id="strip" aria-label="Лента самописца">
  <svg id="pens" aria-hidden="true"></svg>
- <span class="lab" style="top:6%">Моргание</span>
- <span class="lab" style="top:31%">Взгляд</span>
- <span class="lab" style="top:56%">Губы</span>
+ <span class="lab" style="top:6%">Глаза</span>
+ <span class="lab" style="top:31%">Мимика</span>
+ <span class="lab" style="top:56%">Голос</span>
  <span class="lab" style="top:81%">Голова</span>
 </div>
 <main>
@@ -85,10 +87,11 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;d
  <div id="history"></div>
  <details class="card">
   <summary>Как это работает и почему это не настоящий детектор лжи</summary>
-  <p>Страница находит на лице 478 точек и 52 мышечных движения (библиотека MediaPipe), а затем считает: как часто человек моргает, как часто отводит взгляд, сжимает губы, хмурится, улыбается одной стороной, двигает головой или замирает, и сколько у него резких коротких всплесков мимики.</p>
-  <p>Каждый ответ сравнивается со спокойным контрольным видео того же человека. Чем сильнее отличие, тем выше «уровень волнения».</p>
+  <p><b>Лицо и глаза.</b> Страница находит на лице 478 точек и 52 мышечных движения (библиотека MediaPipe) и считает: как часто человек моргает, как долго отводит взгляд, как часто взгляд «бегает», сжимает ли губы, хмурится ли, улыбается ли одной стороной, двигает головой или замирает, и сколько у него резких коротких всплесков мимики.</p>
+  <p><b>Голос</b> (только с живой камерой и микрофоном): пауза перед ответом, доля пауз и запинок, высота голоса, скачки интонации, громкость и темп речи. Смысл слов не анализируется, только звучание.</p>
+  <p>Каждый ответ сравнивается со спокойной контрольной записью того же человека. Чем сильнее отличие, тем выше «уровень волнения».</p>
   <p><b>Важно:</b> наука не знает мимических признаков, которые надёжно выдают ложь. Люди волнуются и когда говорят правду, а опытные лжецы бывают спокойны. Поэтому результат — это игра и показатель волнения, а не доказательство. Не используйте его для серьёзных решений.</p>
-  <p>Видео никуда не отправляются: анализ идёт прямо на телефоне.</p>
+  <p>Видео и звук никуда не отправляются и не сохраняются: анализ идёт прямо на телефоне.</p>
  </details>
 </main>
 
@@ -102,10 +105,10 @@ const MAXDUR = 60;
 const QUESTIONS = ["Ты когда-нибудь списывал на экзамене?","Ты ел последний кусок торта и молчал?","Тебе нравится твоя работа?","Ты сейчас говоришь правду?","Ты когда-нибудь читал чужую переписку?","Ты помнишь, сколько тебе лет?"];
 const MICRO = ["browDownLeft","browDownRight","browInnerUp","browOuterUpLeft","browOuterUpRight","cheekSquintLeft","cheekSquintRight","eyeSquintLeft","eyeSquintRight","eyeWideLeft","eyeWideRight","mouthFrownLeft","mouthFrownRight","mouthSmileLeft","mouthSmileRight","mouthPressLeft","mouthPressRight","noseSneerLeft","noseSneerRight","mouthDimpleLeft","mouthDimpleRight","mouthStretchLeft","mouthStretchRight"];
 
-let S = {baseline:null, results:[], step:'intro', q:'', open:null};
+let S = {baseline:null, results:[], step:'intro', q:'', open:null, mic:true};
 let lm = null, loadErr = null, busy = false;
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({baseline:S.baseline, results:S.results, q:S.q}));
+hot?.snapshot?.(() => ({baseline:S.baseline, results:S.results, q:S.q, mic:S.mic}));
 
 /* ---------- pens (hero strip) ---------- */
 const svg = $('pens');
@@ -115,9 +118,10 @@ function drawPens(series){
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   const lane = h / 4, cols = ['--red','--blue','--red','--blue'];
   svg.innerHTML = series.map((arr, k) => {
-    if(arr.length < 2) return '';
-    const n = arr.length, x0 = 110;
-    const d = arr.map((v, i) => `${i ? 'L' : 'M'}${(x0 + (w - x0 - 8) * i / (n - 1)).toFixed(1)},${(lane * k + lane * .82 - clamp(v) * lane * .6).toFixed(1)}`).join('');
+    if(!arr || arr.length < 2) return '';
+    const n = arr.length, x0 = 110; let d = '', pen = false;
+    arr.forEach((v, i) => { if(v == null){ pen = false; return; } d += `${pen ? 'L' : 'M'}${(x0 + (w - x0 - 8) * i / (n - 1)).toFixed(1)},${(lane * k + lane * .82 - clamp(v) * lane * .6).toFixed(1)}`; pen = true; });
+    if(!d) return '';
     return `<path d="${d}" fill="none" stroke="var(${cols[k]})" stroke-width="2" stroke-linejoin="round"/>`;
   }).join('');
 }
@@ -138,19 +142,17 @@ new ResizeObserver(() => drawPens(idle ? idleData : (live || []))).observe(svg);
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches) idleStep();
 else { for(let i=0;i<140;i++) for(let k=0;k<4;k++) idleData[k].push(.4+Math.sin(i/(5+k))*.2); drawPens(idleData); }
 
-function tracesFromFrames(fr){
-  const f = fr.filter(x => x.face);
-  if(!f.length) return [[],[],[],[]];
-  const step = Math.max(1, Math.floor(f.length / 300));
-  const out = [[],[],[],[]];
-  for(let i = 0; i < f.length; i += step){
-    const x = f[i];
-    out[0].push(x.blink); out[1].push(clamp(Math.hypot(x.gh, x.gv) * 1.6));
-    out[2].push(clamp(x.lips * 2)); out[3].push(clamp(x.hv / 60));
+function traces(res, a, b){
+  const N = 160, span = Math.max(b - a, .5), sums = [0,1,2,3].map(() => new Float64Array(N)), cnt = [0,1,2,3].map(() => new Uint16Array(N));
+  const add = (k, t, v) => { if(v == null || !isFinite(v)) return; const i = Math.floor((t - a) / span * N); if(i < 0 || i >= N) return; sums[k][i] += v; cnt[k][i]++; };
+  for(const f of res.frames || []) if(f.face){
+    add(0, f.t, clamp(Math.max(Math.hypot(f.gh, f.gv) * 1.6, f.blink > .5 ? 1 : 0)));
+    add(1, f.t, clamp(f.energy / 10)); add(3, f.t, clamp(f.hv / 60));
   }
-  return out;
+  for(const x of res.audio || []) add(2, x.t, clamp((20 * Math.log10(x.rms + 1e-6) + 60) / 50));
+  return [0,1,2,3].map(k => { let last = null; const out = []; for(let i = 0; i < N; i++){ if(cnt[k][i]) last = +(sums[k][i] / cnt[k][i]).toFixed(3); out.push(last); } return out; });
 }
-function showTraces(fr){ idle = false; live = tracesFromFrames(fr); drawPens(live); }
+function showTraces(res, a, b){ idle = false; live = traces(res, a, b); drawPens(live); }
 
 /* ---------- model ---------- */
 async function loadModel(){
@@ -247,13 +249,54 @@ function analyze(file, onFrame){
 }
 
 /* ---------- live camera ---------- */
-const cam = {stream:null, facing:'user', rec:null, frames:[], t0:0, prev:null, pre:[], err:'', starting:false};
+const cam = {stream:null, facing:'user', rec:null, frames:[], t0:0, prev:null, pre:[], err:'', starting:false,
+  ac:null, an:null, src:null, sink:null, buf:null, timer:0, arec:[], apre:[], micOk:false, micNote:'', n:0, lastRms:0};
+const VOICE = .012;
+function pitchOf(buf, sr){
+  const minL = Math.floor(sr / 400), maxL = Math.min(Math.floor(sr / 70), buf.length >> 1), N = buf.length - maxL;
+  let e0 = 0; for(let i = 0; i < N; i++) e0 += buf[i] * buf[i];
+  if(e0 <= 0) return 0;
+  const corr = l => { let c = 0; for(let i = 0; i < N; i++) c += buf[i] * buf[i + l]; return c / e0; };
+  let best = 0, bl = 0;
+  for(let l = minL; l <= maxL; l++){ const c = corr(l); if(c > best){ best = c; bl = l; } }
+  if(best < .6) return 0;
+  const h = Math.round(bl / 2); if(h >= minL && corr(h) > best * .85) bl = h;
+  return sr / bl;
+}
+function audioTick(){
+  if(!cam.an) return;
+  cam.an.getFloatTimeDomainData(cam.buf);
+  let e = 0; for(let i = 0; i < cam.buf.length; i++) e += cam.buf[i] * cam.buf[i];
+  const rms = Math.sqrt(e / cam.buf.length), now = performance.now();
+  const x = {t: cam.rec ? (now - cam.t0) / 1000 : now / 1000, rms};
+  if((cam.n++ & 1) === 0 && rms > .004) x.f0 = pitchOf(cam.buf, cam.ac.sampleRate);
+  cam.lastRms = rms;
+  if(cam.rec) cam.arec.push(x); else { cam.apre.push(x); if(cam.apre.length > 320) cam.apre.shift(); }
+}
+function setupAudio(stream){
+  cam.micOk = false;
+  if(!cam.ac || !stream.getAudioTracks().length) return;
+  try{
+    cam.src = cam.ac.createMediaStreamSource(stream);
+    cam.an = cam.ac.createAnalyser(); cam.an.fftSize = 2048;
+    cam.sink = cam.ac.createGain(); cam.sink.gain.value = 0;
+    cam.src.connect(cam.an); cam.an.connect(cam.sink); cam.sink.connect(cam.ac.destination);
+    cam.buf = new Float32Array(cam.an.fftSize); cam.apre = []; cam.n = 0;
+    cam.timer = setInterval(audioTick, 20); cam.micOk = true;
+  }catch(e){ cam.micNote = 'Не удалось подключить микрофон: голос не анализируется.'; }
+}
 const hasCam = !!navigator.mediaDevices?.getUserMedia;
 async function startCam(){
   if(cam.starting) return;
-  cam.starting = true; cam.err = '';
+  cam.starting = true; cam.err = ''; cam.micNote = '';
+  if(S.mic){ try{ if(!cam.ac){ const AC = window.AudioContext || window.webkitAudioContext; if(AC) cam.ac = new AC(); } cam.ac?.resume(); }catch(e){} }
   try{
-    const stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:cam.facing, width:{ideal:640}, height:{ideal:480}}});
+    const video = {facingMode:cam.facing, width:{ideal:640}, height:{ideal:480}};
+    let stream;
+    if(S.mic){
+      try{ stream = await navigator.mediaDevices.getUserMedia({video, audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}}); }
+      catch(e){ stream = await navigator.mediaDevices.getUserMedia({video, audio:false}); cam.micNote = 'Микрофон недоступен или запрещён: голос не анализируется.'; }
+    } else stream = await navigator.mediaDevices.getUserMedia({video, audio:false});
     cam.stream = stream;
     vid.onended = vid.onerror = vid.onloadeddata = null;
     vid.removeAttribute('src'); vid.srcObject = stream; vid.muted = true; vid.playsInline = true;
@@ -262,6 +305,7 @@ async function startCam(){
     await vid.play();
     $('vbox').scrollIntoView({behavior:'smooth', block:'start'});
     cam.prev = null; cam.pre = [];
+    if(S.mic) setupAudio(stream);
     camLoop();
   }catch(e){
     stopCam(true);
@@ -274,6 +318,8 @@ async function startCam(){
 }
 function stopCam(quiet){
   cam.stream?.getTracks().forEach(t => t.stop());
+  clearInterval(cam.timer); try{ cam.src?.disconnect(); cam.an?.disconnect(); cam.sink?.disconnect(); }catch(e){}
+  cam.an = cam.src = cam.sink = null; cam.micOk = false;
   cam.stream = null; cam.rec = null; vid.srcObject = null;
   $('vbox').style.display = 'none'; octx.clearRect(0,0,ov.width,ov.height);
   if(!quiet) render();
@@ -293,13 +339,13 @@ function camLoop(){
           cam.frames.push(fr);
           $('vprog').style.width = (100 * t / MAXDUR) + '%';
           if(now - lastDraw > 120){
-            lastDraw = now; showTraces(cam.frames);
-            const m = $('livemsg'); if(m) m.textContent = `Идёт запись: ${t.toFixed(0)} с из ${MAXDUR}. Лицо найдено в ${Math.round(100 * cam.frames.filter(x => x.face).length / cam.frames.length)}% кадров.`;
+            lastDraw = now; showTraces({frames:cam.frames, audio:cam.arec}, 0, Math.max(t, 3));
+            const m = $('livemsg'); if(m) m.textContent = `Идёт запись: ${t.toFixed(0)} с из ${MAXDUR}. Лицо найдено в ${Math.round(100 * cam.frames.filter(x => x.face).length / cam.frames.length)}% кадров. ${voiceNote()}`;
           }
           if(t >= MAXDUR){ stopRec(); return sched(); }
         } else {
           cam.pre.push(fr); if(cam.pre.length > 150) cam.pre.shift();
-          if(now - lastDraw > 150 && $('livemsg')){ lastDraw = now; showTraces(cam.pre); const m = $('livemsg'); if(m) m.textContent = fr.face ? 'Лицо в кадре. Можно записывать.' : 'Лицо не найдено: поверните камеру к лицу и добавьте света.'; }
+          if(now - lastDraw > 150 && $('livemsg')){ lastDraw = now; showTraces({frames:cam.pre, audio:cam.apre}, now / 1000 - 6, now / 1000); const m = $('livemsg'); if(m) m.textContent = (fr.face ? 'Лицо в кадре. Можно записывать. ' : 'Лицо не найдено: поверните камеру к лицу и добавьте света. ') + voiceNote(); }
         }
       }
     }
@@ -308,15 +354,16 @@ function camLoop(){
   const sched = () => vid.requestVideoFrameCallback ? vid.requestVideoFrameCallback(step) : requestAnimationFrame(step);
   sched();
 }
+function voiceNote(){ return cam.micOk ? (cam.lastRms > VOICE ? 'Голос: слышу.' : 'Голос: тишина.') : 'Голос: не записывается.'; }
 function startRec(kind){
-  cam.rec = kind; cam.frames = []; cam.prev = null; cam.t0 = performance.now();
+  cam.rec = kind; cam.frames = []; cam.arec = []; cam.prev = null; cam.t0 = performance.now();
   const b = $('recbtn'); if(b){ b.textContent = '■ Стоп и результат'; }
 }
 function stopRec(){
   const kind = cam.rec; if(!kind) return;
   cam.rec = null; $('vprog').style.width = '0';
-  const res = {frames: cam.frames, dur: (performance.now() - cam.t0) / 1000};
-  cam.frames = []; cam.prev = null;
+  const res = {frames: cam.frames, audio: cam.arec, dur: (performance.now() - cam.t0) / 1000};
+  cam.frames = []; cam.arec = []; cam.prev = null;
   if(res.dur < 3){ showError('Запись слишком короткая: нужно хотя бы 3 секунды, лучше 10–20.'); return; }
   finishRun(kind, res);
 }
@@ -338,6 +385,12 @@ function features(res, thr){
   let blinks = 0, closed = false;
   for(const x of f){ if(!closed && x.blink > .5){ blinks++; closed = true; } else if(closed && x.blink < .3) closed = false; }
   const avert = mean(f.map(x => Math.hypot(x.gh, x.gv) > .35 ? 1 : 0));
+  let sacc = 0, lastS = -9;
+  for(let i = 1; i < f.length; i++){
+    const p = f[i - 1], x = f[i], dt = x.t - p.t;
+    if(dt <= 0 || dt > .25 || x.blink > .4 || p.blink > .4) continue;
+    if(Math.hypot(x.gh - p.gh, x.gv - p.gv) / dt > 2.5 && x.t - lastS > .15){ sacc++; lastS = x.t; }
+  }
   const en = f.map(x => x.energy).filter((x, i) => i > 0);
   const T = thr ?? (mean(en) + 2.5 * sd(en));
   let micro = 0, lastPeak = -9;
@@ -346,48 +399,92 @@ function features(res, thr){
     dur, faceFrac, thr: T,
     blink: blinks / dur * 60,
     avert, lips: mean(f.map(x => x.lips)), asym: mean(f.map(x => x.asym)), brow: mean(f.map(x => x.brow)),
-    head: mean(f.map(x => x.hv).slice(1)), micro: micro / dur * 60
+    head: mean(f.map(x => x.hv).slice(1)), micro: micro / dur * 60, sacc: sacc / dur * 60,
+    ...speech(res.audio || [])
   };
 }
+function speech(au){
+  const none = {latency:null, pauses:null, pitch:null, pitchVar:null, loud:null, rate:null, voiced:0};
+  if(au.length < 50) return none;
+  const sm = au.map((x, i) => (au[Math.max(0, i - 1)].rms + x.rms + au[Math.min(au.length - 1, i + 1)].rms) / 3);
+  const sorted = [...sm].sort((p, q) => p - q);
+  const thr = Math.max(sorted[Math.floor(sorted.length * .1)] * 3, VOICE * .8);
+  const v = sm.map(r => r > thr);
+  let i0 = -1; for(let i = 0; i + 4 < v.length; i++) if(v[i] && v[i+1] && v[i+2] && v[i+3] && v[i+4]){ i0 = i; break; }
+  if(i0 < 0) return none;
+  let i1 = v.length - 1; while(i1 > i0 && !v[i1]) i1--;
+  const n = i1 - i0 + 1, span = au[i1].t - au[i0].t;
+  let on = 0; for(let i = i0; i <= i1; i++) if(v[i]) on++;
+  const voiced = span * on / n;
+  if(voiced < 1.5) return none;
+  const f0 = []; for(let i = i0; i <= i1; i++) if(v[i] && au[i].f0 > 0) f0.push(au[i].f0);
+  f0.sort((p, q) => p - q);
+  let pitch = null, pitchVar = null;
+  if(f0.length >= 15){ pitch = f0[f0.length >> 1]; const dev = f0.map(x => Math.abs(12 * Math.log2(x / pitch))).sort((p, q) => p - q); pitchVar = 1.4826 * dev[dev.length >> 1]; }
+  const lv = []; for(let i = i0; i <= i1; i++) if(v[i]) lv.push(sm[i]);
+  let peaks = 0, lastP = -9;
+  for(let i = i0 + 1; i < i1; i++) if(v[i] && sm[i] > sm[i-1] && sm[i] >= sm[i+1] && sm[i] > thr * 1.4 && au[i].t - lastP > .12){ peaks++; lastP = au[i].t; }
+  return {latency: au[i0].t, pauses: 1 - on / n, pitch, pitchVar, loud: 20 * Math.log10(mean(lv)), rate: peaks / voiced, voiced};
+}
 const SIGNALS = [
-  {k:'blink', name:'Моргание', w:1, unit:v => `${v.toFixed(0)} в мин`,
+  {grp:'Глаза', k:'blink', name:'Моргание', w:1, unit:v => `${v.toFixed(0)} в мин`,
    s:(a, b) => { const d = a - b; return d >= 0 ? clamp(d / 15) : clamp(-d / 10) * .7; },
    why:(a, b) => a >= b ? 'Чаще обычного: так часто бывает при волнении.' : 'Реже обычного: иногда так «замирают», когда сосредоточенно сочиняют.'},
-  {k:'avert', name:'Отведённый взгляд', w:1, unit:v => `${Math.round(v * 100)}% времени`,
+  {grp:'Глаза', k:'avert', name:'Отведённый взгляд', w:1, unit:v => `${Math.round(v * 100)}% времени`,
    s:(a, b) => clamp((a - b) / .3), why:() => 'Сколько времени глаза смотрят в сторону, а не в камеру.'},
-  {k:'lips', name:'Сжатые губы', w:1, unit:v => `${Math.round(v * 100)} из 100`,
+  {grp:'Глаза', k:'sacc', name:'Бегающий взгляд', w:.9, unit:v => `${v.toFixed(0)} скачков в мин`,
+   s:(a, b) => clamp((a - b) / 25), why:() => 'Резкие перескоки взгляда с места на место.'},
+  {grp:'Лицо', k:'lips', name:'Сжатые губы', w:1, unit:v => `${Math.round(v * 100)} из 100`,
    s:(a, b) => clamp((a - b) / .12), why:() => 'Поджатые или втянутые губы часто связывают с напряжением.'},
-  {k:'brow', name:'Напряжение бровей', w:.8, unit:v => `${Math.round(v * 100)} из 100`,
+  {grp:'Лицо', k:'brow', name:'Напряжение бровей', w:.8, unit:v => `${Math.round(v * 100)} из 100`,
    s:(a, b) => clamp((a - b) / .12), why:() => 'Нахмуренные или приподнятые «домиком» брови.'},
-  {k:'asym', name:'Кривая улыбка', w:.6, unit:v => `${Math.round(v * 100)} из 100`,
+  {grp:'Лицо', k:'asym', name:'Кривая улыбка', w:.5, unit:v => `${Math.round(v * 100)} из 100`,
    s:(a, b) => clamp((a - b) / .08), why:() => 'Улыбка одной стороной рта.'},
-  {k:'head', name:'Движения головы', w:.8, unit:v => `${v.toFixed(0)}°/с`,
+  {grp:'Лицо', k:'micro', name:'Микровыражения', w:1.1, unit:v => `${v.toFixed(0)} в мин`,
+   s:(a, b) => clamp((a - b) / 12), why:() => 'Резкие короткие вспышки мимики длиной в доли секунды.'},
+  {grp:'Лицо', k:'head', name:'Движения головы', w:.7, unit:v => `${v.toFixed(0)}°/с`,
    s:(a, b) => { const r = b > .5 ? a / b : 1; return r >= 1 ? clamp((r - 1) / 1.5) : clamp((.6 - r) / .45) * .6; },
    why:(a, b) => a >= b ? 'Голова двигается больше обычного: ёрзание.' : 'Голова почти неподвижна: «замирание».'},
-  {k:'micro', name:'Микровыражения', w:1.2, unit:v => `${v.toFixed(0)} в мин`,
-   s:(a, b) => clamp((a - b) / 12), why:() => 'Резкие короткие вспышки мимики длиной в доли секунды.'}
+  {grp:'Голос', k:'latency', name:'Пауза перед ответом', w:1, unit:v => `${v.toFixed(1)} с`,
+   s:(a, b) => clamp((a - b) / 1.5), why:() => 'Сколько прошло от нажатия записи до первых слов. Нажимайте запись сразу после вопроса.'},
+  {grp:'Голос', k:'pauses', name:'Паузы и запинки', w:.8, unit:v => `${Math.round(v * 100)}% тишины`,
+   s:(a, b) => clamp((a - b) / .25), why:() => 'Доля пауз внутри ответа: человек подбирает слова.'},
+  {grp:'Голос', k:'pitch', name:'Высота голоса', w:1, unit:v => `${v.toFixed(0)} Гц`,
+   s:(a, b) => clamp(Math.abs(a / b - 1) / .12), why:(a, b) => a >= b ? 'Голос выше обычного: так бывает при напряжении.' : 'Голос ниже обычного.'},
+  {grp:'Голос', k:'pitchVar', name:'Скачки интонации', w:.7, unit:v => `${v.toFixed(1)} полутона`,
+   s:(a, b) => clamp(Math.abs(a - b) / 1.5), why:(a, b) => a >= b ? 'Интонация «прыгает» сильнее обычного.' : 'Голос ровнее и монотоннее обычного.'},
+  {grp:'Голос', k:'loud', name:'Громкость', w:.5, unit:v => `${v.toFixed(0)} дБ`,
+   s:(a, b) => clamp(Math.abs(a - b) / 6), why:(a, b) => a >= b ? 'Говорит громче обычного.' : 'Говорит тише обычного.'},
+  {grp:'Голос', k:'rate', name:'Темп речи', w:.7, unit:v => `${v.toFixed(1)} слога/с`,
+   s:(a, b) => clamp(Math.abs(a / b - 1) / .4), why:(a, b) => a >= b ? 'Говорит быстрее обычного.' : 'Говорит медленнее обычного.'}
 ];
+const GROUPS = ['Глаза', 'Лицо', 'Голос'];
+const num = v => typeof v === 'number' && isFinite(v);
 function score(a, b){
   let sw = 0, ss = 0;
-  const parts = SIGNALS.map(g => { const s = g.s(a[g.k], b[g.k]); sw += g.w; ss += g.w * s; return {k:g.k, s}; });
-  return {total: Math.round(100 * ss / sw), parts};
+  const parts = SIGNALS.map(g => {
+    if(!num(a[g.k]) || !num(b[g.k]) || (g.k === 'pitch' || g.k === 'rate') && !(b[g.k] > 0)) return {k:g.k, s:null};
+    const s = g.s(a[g.k], b[g.k]); sw += g.w; ss += g.w * s; return {k:g.k, s};
+  });
+  return {total: sw ? Math.round(100 * ss / sw) : 0, parts};
 }
 function verdict(x){
-  if(x < 25) return ['Спокоен', 'Мимика почти как в спокойном состоянии.'];
+  if(x < 25) return ['Спокоен', 'Лицо, глаза и голос почти как в спокойном состоянии.'];
   if(x < 45) return ['Лёгкое волнение', 'Есть небольшие отличия от спокойного состояния.'];
   if(x < 65) return ['Заметное волнение', 'Несколько признаков заметно отличаются от нормы.'];
-  return ['Сильное волнение', 'Мимика сильно отличается от спокойного состояния. Это ещё не значит, что человек врёт.'];
+  return ['Сильное волнение', 'Поведение сильно отличается от спокойного состояния. Это ещё не значит, что человек врёт.'];
 }
 
 /* ---------- UI ---------- */
 function videoButtons(prefix){
   const recLabel = prefix === 'base' ? '● Записать спокойное состояние' : '● Записать ответ';
   if(cam.stream) return `<div class="row"><button class="red" id="recbtn" data-k="${prefix}">${cam.rec ? '■ Стоп и результат' : recLabel}</button></div>
-    <p class="note" id="livemsg">Камера включена.</p>
+    <p class="note" id="livemsg">Камера включена.</p>${cam.micNote ? `<p class="warn">${esc(cam.micNote)}</p>` : ''}
     <div class="row"><button class="alt" id="flip">Сменить камеру</button><button class="alt" id="camoff">Выключить камеру</button></div>`;
-  return `${hasCam ? `<div class="row"><button class="red" id="camon"${cam.starting ? ' disabled' : ''}>${cam.starting ? 'Включаю камеру…' : 'Включить живую камеру'}</button></div>` : ''}
+  return `${hasCam ? `<div class="row"><button class="red" id="camon"${cam.starting ? ' disabled' : ''}>${cam.starting ? 'Включаю камеру…' : 'Включить живую камеру'}</button></div>
+  <label class="tog"><input type="checkbox" id="usemic"${S.mic ? ' checked' : ''}> Анализировать голос (нужен микрофон)</label>` : ''}
   ${cam.err ? `<p class="warn">${esc(cam.err)}</p>` : ''}
-  <p class="note" style="margin-top:14px">Или снимите видео и загрузите его:</p>
+  <p class="note" style="margin-top:14px">Или снимите видео и загрузите его (голос в этом режиме не анализируется):</p>
   <div class="row">
     <label class="btn alt">Снять на фронтальную<input type="file" accept="video/*" capture="user" data-pick="${prefix}"></label>
     <label class="btn alt">Снять на основную<input type="file" accept="video/*" capture="environment" data-pick="${prefix}"></label>
@@ -396,6 +493,7 @@ function videoButtons(prefix){
 }
 function bindCam(p){
   const on = $('camon'); if(on) on.onclick = startCam;
+  const um = $('usemic'); if(um) um.onchange = () => { S.mic = um.checked; };
   const off = $('camoff'); if(off) off.onclick = () => stopCam();
   const flip = $('flip'); if(flip) flip.onclick = () => { cam.facing = cam.facing === 'user' ? 'environment' : 'user'; stopCam(true); startCam(); };
   const rb = $('recbtn'); if(rb) rb.onclick = () => cam.rec ? stopRec() : startRec(rb.dataset.k);
@@ -412,13 +510,13 @@ function render(){
     $('retry').onclick = () => { loadErr = null; render(); loadModel(); };
   } else if(!S.baseline){
     p.innerHTML = `${stepsBar(1)}<h2>Шаг 1. Спокойное состояние</h2>
-      <p>Запишите 15–20 секунд, как человек <b>спокойно и честно</b> отвечает на простые вопросы: как его зовут, где он сейчас, что ел на завтрак.</p>
+      <p>Задайте простой вопрос, сразу нажмите запись и дайте человеку <b>спокойно и честно</b> поговорить 15–20 секунд: как его зовут, где он сейчас, что ел на завтрак.</p>
       <p class="note">Лицо целиком в кадре, хороший свет, телефон неподвижен. С этой записью будут сравниваться все ответы.</p>
       ${videoButtons('base')}`;
   } else {
     const chips = QUESTIONS.map((q, i) => `<button data-q="${i}" aria-pressed="${S.q === q}">${esc(q)}</button>`).join('');
     p.innerHTML = `${stepsBar(2)}<h2>Шаг 2. Задайте вопрос</h2>
-      <p>Выберите вопрос или впишите свой, задайте его вслух и запишите ответ (до 60 секунд).</p>
+      <p>Выберите вопрос или впишите свой, задайте его вслух и <b>сразу</b> нажмите «Записать ответ»: так измеряется пауза перед ответом. Пока человек отвечает, молчите. Ответ — до 60 секунд.</p>
       <div class="chips">${chips}</div>
       <label for="qtext" class="note">Вопрос</label>
       <input type="text" id="qtext" placeholder="Например: ты брал мою зарядку?" value="${esc(S.q)}">
@@ -442,7 +540,7 @@ async function run(kind, file){
     let lastDraw = 0;
     const res = await analyze(file, (fr, t) => {
       const now = performance.now();
-      if(now - lastDraw > 120){ lastDraw = now; showTraces(fr); const m = $('anmsg'); if(m) m.textContent = `Обработано ${t.toFixed(1)} с, лицо найдено в ${Math.round(100 * fr.filter(x => x.face).length / fr.length)}% кадров`; }
+      if(now - lastDraw > 120){ lastDraw = now; showTraces({frames:fr}, 0, Math.max(t, 3)); const m = $('anmsg'); if(m) m.textContent = `Обработано ${t.toFixed(1)} с, лицо найдено в ${Math.round(100 * fr.filter(x => x.face).length / fr.length)}% кадров`; }
     });
     busy = false;
     finishRun(kind, res);
@@ -450,18 +548,18 @@ async function run(kind, file){
 }
 function finishRun(kind, res){
   const p = $('panel');
-  showTraces(res.frames);
+  showTraces(res, 0, res.dur);
   if(kind === 'base'){
     const f = features(res);
     if(f.faceFrac < .5 || res.frames.length < 10){ showError('Лицо плохо видно: найдено меньше чем в половине кадров. Запишите ещё раз при хорошем свете, лицо целиком в кадре.'); return; }
     S.baseline = f;
     render();
-    p.insertAdjacentHTML('afterbegin', `<p class="warn">Спокойное состояние записано: ${f.blink.toFixed(0)} морганий в минуту, лицо видно в ${Math.round(f.faceFrac * 100)}% кадров.</p>`);
+    p.insertAdjacentHTML('afterbegin', `<p class="warn">Спокойное состояние записано: ${f.blink.toFixed(0)} морганий в минуту, лицо видно в ${Math.round(f.faceFrac * 100)}% кадров. ${num(f.pitch) ? `Голос записан: ${f.pitch.toFixed(0)} Гц, ${f.rate.toFixed(1)} слога/с.` : 'Голос не записан: оценка будет только по лицу и глазам.'}</p>`);
   } else {
     const a = features(res, S.baseline.thr);
     if(a.faceFrac < .4 || res.frames.length < 10){ showError('Лицо плохо видно в этой записи. Запишите ответ ещё раз.'); return; }
     const sc = score(a, S.baseline);
-    const item = {id: Date.now(), q: S.q.trim() || 'Без вопроса', at: new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}), a, sc, tr: tracesFromFrames(res.frames)};
+    const item = {id: Date.now(), q: S.q.trim() || 'Без вопроса', at: new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'}), a, sc, tr: traces(res, 0, res.dur)};
     S.results.unshift(item); S.open = item.id;
     showResult(item);
   }
@@ -473,18 +571,21 @@ function showError(msg){
 function showResult(item){
   const p = $('panel'), b = S.baseline, [title, text] = verdict(item.sc.total);
   idle = false; live = item.tr; drawPens(live);
-  const rows = SIGNALS.map(g => {
-    const s = item.sc.parts.find(x => x.k === g.k).s;
+  let used = 0;
+  const rows = GROUPS.map(gr => `<h3 class="grp">${gr}</h3>` + SIGNALS.filter(g => g.grp === gr).map(g => {
+    const pt = item.sc.parts.find(x => x.k === g.k), s = pt ? pt.s : null;
+    if(s == null) return `<div class="sig"><span>${g.name}</span><b>—</b><small>${gr === 'Голос' ? 'Нет данных: голос нужен и в спокойной записи, и в ответе (живая камера с микрофоном).' : 'Нет данных: перезапишите спокойное состояние.'}</small></div>`;
+    used++;
     return `<div class="sig"><span>${g.name}</span><b>${Math.round(s * 100)}</b>
       <div class="bar"><i style="width:${Math.round(s * 100)}%"></i></div>
       <small>Норма ${g.unit(b[g.k])} → сейчас ${g.unit(item.a[g.k])}. ${s < .05 ? 'Почти как в спокойном состоянии.' : g.why(item.a[g.k], b[g.k])}</small></div>`;
-  }).join('');
+  }).join('')).join('');
   p.innerHTML = `<p class="note">«${esc(item.q)}» · ${esc(item.at)}</p>
     <div class="gauge"><b>${item.sc.total}</b><span>${title}</span></div>
     <div class="meter"><i style="left:${item.sc.total}%"></i></div>
     <p>${text}</p>
-    <p class="note">Это уровень волнения по сравнению со спокойным видео, а не доказательство лжи.</p>
-    <h3 style="margin-top:16px">Что повлияло</h3>${rows}
+    <p class="note">Учтено признаков: ${used} из ${SIGNALS.length}. Это уровень волнения по сравнению со спокойной записью, а не доказательство лжи.</p>
+    ${rows}
     <div class="row"><button class="red" id="next">Следующий вопрос</button></div>`;
   $('next').onclick = () => { S.q = ''; render(); scrollTo({top:0, behavior:'smooth'}); };
   renderHistory();
@@ -498,7 +599,7 @@ function renderHistory(){
   $('clear').onclick = () => { S.results = []; render(); idle = true; };
 }
 
-const start = d => { if(d && d.baseline){ S.baseline = d.baseline; S.results = d.results || []; S.q = d.q || ''; } render(); loadModel(); };
+const start = d => { if(d && d.baseline){ S.baseline = d.baseline; S.results = d.results || []; S.q = d.q || ''; } if(d && d.mic === false) S.mic = false; render(); loadModel(); };
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
 </script>
