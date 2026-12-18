@@ -19,7 +19,7 @@ export class Speech {
         if(e.results[i].isFinal) this.onText(txt, performance.now() / 1000); else tmp += txt;
       }
       // text appears while the person is still talking, not only after a pause
-      this.interim = tmp.trim(); this.interimT = performance.now() / 1000; this.onInterim?.(this.interim);
+      const it = tmp.trim(); if(it !== this.interim){ this.interim = it; this.interimT = performance.now() / 1000; this.onInterim?.(it); }
     };
     r.onerror = e => {
       if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){ this.on = false; this.onError?.('Распознавание речи запрещено в этом браузере.'); }

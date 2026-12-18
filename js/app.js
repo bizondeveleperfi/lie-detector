@@ -1,9 +1,9 @@
 import {FaceLandmarker, HandLandmarker, FilesetResolver} from '../vision_bundle.mjs';
-import {Voice} from './voice.js';
-import {faceFrame, linkFrames, quality} from './face.js';
-import * as AN from './analysis.js';
-import {Speech, speechSupported, textFeatures} from './speech.js';
-import {drawChart} from './chart.js';
+import {Voice} from './voice.js?v=6';
+import {faceFrame, linkFrames, quality} from './face.js?v=6';
+import * as AN from './analysis.js?v=6';
+import {Speech, speechSupported, textFeatures} from './speech.js?v=6';
+import {drawChart} from './chart.js?v=6';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -153,17 +153,51 @@ function onFrame(now, meta){
   drawOverlay(f, pts);
 }
 // stop the answer by itself: voice was heard, then 2.5 s of silence; or 45 s in total
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// microphone health: iOS can suspend audio (calls, Siri, speech recognition); try to resume and report it
+function micState(now){
+  if(!cap.voice) return 'off';
+  if(cap.ac && cap.ac.state !== 'running' && now - (cap.resumeT || 0) > 1){ cap.resumeT = now; cap.ac.resume().catch(() => {}); }
+  const tr = cap.stream?.getAudioTracks?.()[0];
+  if(tr && (tr.readyState === 'ended' || tr.muted)) return 'dead';
+  const A = cap.audio.filter(a => now - a.t < 3);
+  if(A.length < 5 || A.every(a => a.db < -100)) return 'dead';
+  return 'ok';
+}
+// stop the answer by itself: speech (by sound or by recognised words) was heard, then 2.5 s of quiet
 function autoStop(now){
-  const R = cap.rec, el = $('autonote');
-  if(now - R.t0 > 45){ stopRec(false, now); return; }
-  if(!cap.voice) return;
-  const A = cap.audio.filter(a => a.t >= R.t0);
-  let run = 0, heard = false, lastV = null;
-  for(const a of A){ if(a.v){ run++; if(run >= 8){ heard = true; } lastV = a.t; } else run = 0; }
-  if(!heard){ if(el) el.textContent = 'Жду ответа… запись остановится сама после того, как человек договорит.'; return; }
-  const quiet = now - lastV;
-  if(el) el.textContent = quiet > .8 ? `Тишина — закончу через ${Math.max(0, 2.5 - quiet).toFixed(1).replace('.', ',')} с` : 'Говорит…';
-  if(quiet >= 2.5 && now - R.t0 > 3) stopRec(false, Math.min(now, lastV + .6));
+  const R = cap.rec, el = $('autonote'), el2 = $('micwarn');
+  const tRec = now - R.t0;
+  const say = m => { if(el) el.textContent = m; };
+  if(tRec > 30){ stopRec(false, now); return; }
+  const mic = micState(now);
+  if(el2){
+    el2.hidden = mic !== 'dead';
+    el2.textContent = S.settings.stt && IOS ? 'Микрофон молчит: на iPhone распознавание слов забирает микрофон. Выключите «Распознавать слова» в настройках внизу.' : 'Микрофон не даёт звук. Проверьте разрешение на микрофон или выберите другой в списке.';
+  }
+  let lastAct = null, voicedS = 0;
+  if(mic === 'ok'){
+    const A = cap.audio.filter(a => a.t >= R.t0);
+    let run = 0;
+    for(let i = 0; i < A.length; i++){
+      const a = A[i];
+      if(a.v){ run++; if(i) voicedS += Math.min(.1, a.t - A[i - 1].t); if(run >= 3) lastAct = a.t; } else run = 0;
+    }
+  }
+  // recognised words also count as speech (helps when the microphone level is unreliable)
+  const tt = cap.text.filter(x => x.t >= R.t0).map(x => x.t);
+  if(speech?.interim && speech.interimT >= R.t0) tt.push(speech.interimT);
+  const audioHeard = mic === 'ok' && voicedS >= .35;
+  const heard = audioHeard || tt.length > 0;
+  // words count only when the sound level cannot be trusted: the recogniser may resend old results
+  if(!audioHeard && tt.length) lastAct = Math.max(...tt);
+  if(!heard || lastAct == null){
+    if(tRec > 12){ cap.note = 'Голос не был слышен 12 секунд, запись остановлена. Проверьте микрофон: в полосе «Громкость» на графике должны быть скачки, когда человек говорит.'; stopRec(false, now); return; }
+    say(`Жду ответа… ${mic === 'dead' ? 'голос не слышен' : 'остановлю сам, когда человек договорит'}`); return;
+  }
+  const quiet = now - lastAct;
+  say(quiet > .8 ? `Тишина — закончу через ${Math.max(0, 2.5 - quiet).toFixed(1).replace('.', ',')} с` : 'Говорит…');
+  if(quiet >= 2.5 && tRec > 3) stopRec(false, Math.min(now, lastAct + .6));
 }
 function audioTick(){
   if(!cap.voice) return;
@@ -243,7 +277,8 @@ function renderChips(F, A, now){
   if(q) out.push(chip('Свет', q.lum < 60 ? 'темно' : q.lum > 210 ? 'пересвет' : q.contrast < 18 ? 'плоский' : 'норма', q.lum < 45 || q.lum > 225 ? 'bad' : q.lum < 60 || q.lum > 210 || q.contrast < 18 ? 'mid' : 'ok'));
   if(cap.voice){
     const clip = A.slice(-50).some(a => a.clip > .001);
-    out.push(chip('Микрофон', clip ? 'перегруз' : 'работает', clip ? 'mid' : 'ok'));
+    const ms = micState(now);
+    out.push(ms === 'dead' ? chip('Микрофон', 'нет звука', 'bad') : chip('Микрофон', clip ? 'перегруз' : 'работает', clip ? 'mid' : 'ok'));
     if(num(cap.noise)) out.push(chip('Шум', Math.round(cap.noise) + ' дБ', cap.noise > -38 ? 'bad' : cap.noise > -48 ? 'mid' : 'ok'));
   } else out.push(chip('Микрофон', 'выкл', 'bad'));
   if(hands && S.settings.hands) out.push(chip('Руки', cap.touch ? 'у лица' : 'следим', cap.touch ? 'mid' : 'ok'));
@@ -333,6 +368,7 @@ function render(){
   }
   const recBtn = (label, kind) => cap.rec
     ? `<button class="red recbtn" id="stop">■ Ответ закончен · <span id="rectime">0,0 с</span></button>
+       <p class="warn" id="micwarn" hidden></p>
        ${S.settings.auto ? '<p class="note" id="autonote">Запись остановится сама, когда человек замолчит на 2,5 с.</p>' : ''}
        ${S.settings.stt && speechSupported() ? '<p class="livetext" id="livetext"></p>' : ''}`
     : `<button class="red recbtn" id="rec" data-k="${kind}">${label}</button>`;

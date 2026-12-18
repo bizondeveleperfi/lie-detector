@@ -1,5 +1,5 @@
 // Baseline profile, per-answer measurements, deviation events and cross-channel matches.
-import {MICRO_GROUPS} from './face.js';
+import {MICRO_GROUPS} from './face.js?v=6';
 
 export const CH = {face: 'Лицо', eyes: 'Глаза', head: 'Голова', voice: 'Голос', text: 'Речь'};
 export const CH_ORDER = ['face', 'eyes', 'head', 'voice', 'text'];
