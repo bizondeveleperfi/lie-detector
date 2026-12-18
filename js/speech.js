@@ -43,7 +43,7 @@ const CORR = ['то есть', 'вернее', 'точнее', 'в смысле'
 function count(text, list){
   const found = [];
   for(const p of list){
-    const re = new RegExp('(^|[^а-яёa-z])' + p.replace(/[-]/g, '\\-') + '(?=$|[^а-яёa-z])', 'giu');
+    const re = new RegExp('(^|[^а-яёa-z])' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^а-яёa-z])', 'giu');
     let m; while((m = re.exec(text))) found.push(p);
   }
   return found;

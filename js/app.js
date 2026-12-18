@@ -287,11 +287,16 @@ function stopRec(cancel, tEnd){
   const t1 = tEnd || performance.now() / 1000;
   if(t1 - R.t0 < 3){ cap.note = 'Запись слишком короткая: нужно хотя бы 3 секунды, лучше 8–15.'; render(); return; }
   busy = true; render();
-  requestAnimationFrame(() => setTimeout(() => {
+  const job = () => { if(done) return; done = true; try{ analyse(); }catch(e){ busy = false; cap.note = 'Ошибка анализа: ' + (e.message || e); console.error(e); render(); } };
+  let done = false;
+  requestAnimationFrame(() => setTimeout(job, 30));
+  setTimeout(job, 400); // in case the page was hidden and animation frames stopped
+  function analyse(){
     const seg = {t0: R.t0, t1, frames: cap.frames.filter(f => f.t >= R.t0 && f.t <= t1).map(f => ({...f})), audio: cap.audio.filter(a => a.t >= R.t0 && a.t <= t1).map(a => ({...a})), text: cap.text.slice()};
-    seg.textF = seg.text.length ? textFeatures(seg.text, R.t0, t1 - R.t0) : null;
     busy = false;
     try{
+      // a failure in word analysis must never block the report
+      try{ seg.textF = seg.text.length ? textFeatures(seg.text, R.t0, t1 - R.t0) : null; }catch(e){ seg.textF = null; console.error(e); }
       if(R.kind === 'cal'){
         const ff = seg.frames.length ? seg.frames.filter(f => f.face).length / seg.frames.length : 0;
         if(ff < .5){ cap.note = 'Лицо было видно меньше чем в половине кадров. Повторите эту калибровочную запись.'; render(); return; }
@@ -306,7 +311,7 @@ function stopRec(cancel, tEnd){
         lastReport = rep; render(); showReport(rep);
       }
     }catch(e){ cap.note = 'Ошибка анализа: ' + (e.message || e); console.error(e); render(); }
-  }, 30));
+  }
 }
 function finishCalibration(){
   S.profile = AN.buildProfile(calib, {cam: cap.camLabel});
