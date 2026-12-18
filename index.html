@@ -49,6 +49,8 @@ select,input[type=text]{width:100%;font:16px "Golos Text",system-ui,sans-serif;m
 .tog input{width:22px;height:22px;flex:none;accent-color:var(--red);margin-top:1px}
 .tog small{display:block;color:var(--mute);font-size:13px}
 .note{font-size:14px;color:var(--mute)}
+.livetext{min-height:3em;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.04);font-size:15px;line-height:1.4}
+.livetext i{color:var(--mute)}
 .warn{border-left:4px solid var(--red);padding:8px 12px;background:light-dark(#f8e8e5,#251a1c);border-radius:6px;font-size:15px}
 .dots{display:flex;gap:6px;align-items:center;margin:6px 0 8px}.dots i{width:34px;height:8px;border-radius:4px;background:var(--line)}.dots i.on{background:var(--blue)}
 .chart{display:block;width:100%;height:330px;border-radius:10px;border:1px solid var(--line);
@@ -125,6 +127,7 @@ ul{padding-left:1.2em;margin:.3em 0}li{margin:.25em 0}
   <label class="tog"><input type="checkbox" id="set-hands"><span>Следить за руками (касания лица)<small>Загружает модель руки, около 7 МБ, и немного нагружает телефон.</small></span></label>
   <label class="tog"><input type="checkbox" id="set-stt"><span>Распознавать слова: паразиты, повторы, самоисправления, «честно»<small id="stt-note">Внимание: на iPhone и в Chrome речь для распознавания отправляется на серверы Apple или Google. На некоторых телефонах распознавание мешает записи звука — тогда выключите.</small></span></label>
   <label class="tog"><input type="checkbox" id="set-tts"><span>Телефон сам читает вопрос вслух<small>Запись ответа начинается ровно в конце вопроса, поэтому пауза перед ответом измеряется точнее.</small></span></label>
+  <label class="tog"><input type="checkbox" id="set-auto"><span>Сам останавливать запись, когда человек замолчал<small>Через 2,5 с тишины после ответа. Если человек говорит с долгими паузами — выключите и жмите «Ответ закончен» сами.</small></span></label>
   <label class="f" for="set-res">Разрешение камеры</label>
   <select id="set-res"><option value="640">640×480 — быстрее</option><option value="1280">1280×720 — точнее мелкие движения, медленнее</option></select>
  </div>

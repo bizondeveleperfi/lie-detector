@@ -256,6 +256,7 @@ export function segFeatures(seg, P){
   return {vals, det, W, faceFrac: seg.frames.length ? F.length / seg.frames.length : 0};
 }
 
+export const PROFILE_VER = 2;
 export function buildProfile(segs, meta = {}){
   const allA = segs.flatMap(s => s.audio);
   const noise = allA.length ? pct(allA.map(a => a.db), .1) : -70;
@@ -284,7 +285,7 @@ export function buildProfile(segs, meta = {}){
     return xs.length >= 10 ? {med: med(xs), scale: Math.max(1.4826 * mad(xs), L.floor || .01)} : null;
   });
   const dur = segs.reduce((s, x) => s + x.t1 - x.t0, 0);
-  return {...P, win, seg, lanes, nSegs: segs.length, dur, created: Date.now(), ...meta,
+  return {...P, win, seg, lanes, nSegs: segs.length, dur, created: Date.now(), ver: PROFILE_VER, ...meta,
     faceFrac: mean(res.map(r => r.faceFrac)), voiced: !!win.f0};
 }
 

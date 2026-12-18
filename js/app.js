@@ -13,7 +13,7 @@ const NEUTRAL = ['Как тебя зовут?', 'Где ты сейчас нах
 const QTYPE = {neutral: 'Нейтральный', control: 'Контрольный', relevant: 'Значимый'};
 
 /* ---------- saved state ---------- */
-const DEF = {profile: null, history: [], settings: {mic: true, hands: true, stt: false, tts: false, res: '640', camId: '', micId: ''}};
+const DEF = {profile: null, history: [], settings: {mic: true, hands: true, stt: false, tts: false, auto: true, res: '640', camId: '', micId: ''}};
 let S;
 try{ S = JSON.parse(localStorage.getItem('poly2') || 'null') || structuredClone(DEF); }catch(e){ S = structuredClone(DEF); }
 S.settings = {...DEF.settings, ...S.settings};
@@ -126,7 +126,15 @@ function onFrame(now, meta){
   const ct = meta?.captureTime;
   const t = (num(ct) && Math.abs(ct - pn) < 1000 ? ct : pn) / 1000;
   const ts = lastTs = Math.max(lastTs + 1, pn);
+  // if the phone cannot keep up, analyse every 2nd or 3rd frame so the microphone is not starved
+  cap.skipN = (cap.skipN || 0) + 1;
+  if(cap.skipN < (cap.skip || 1)) return;
+  cap.skipN = 0;
+  const td = performance.now();
   let r = null; try{ r = face.detectForVideo(vid, ts); }catch(e){}
+  const dt = performance.now() - td;
+  cap.detMs = cap.detMs == null ? dt : cap.detMs * .9 + dt * .1;
+  cap.skip = cap.detMs > 45 ? 3 : cap.detMs > 25 ? 2 : 1;
   const f = faceFrame(r, t);
   linkFrames(f, cap.prev);
   cap.n++;
@@ -143,6 +151,19 @@ function onFrame(now, meta){
   while(cap.frames.length && t - cap.frames[0].t > KEEP) cap.frames.shift();
   cap.fpsN++; if(pn - cap.fpsT > 1000){ cap.fps = cap.fpsN * 1000 / (pn - cap.fpsT); cap.fpsN = 0; cap.fpsT = pn; }
   drawOverlay(f, pts);
+}
+// stop the answer by itself: voice was heard, then 2.5 s of silence; or 45 s in total
+function autoStop(now){
+  const R = cap.rec, el = $('autonote');
+  if(now - R.t0 > 45){ stopRec(false, now); return; }
+  if(!cap.voice) return;
+  const A = cap.audio.filter(a => a.t >= R.t0);
+  let run = 0, heard = false, lastV = null;
+  for(const a of A){ if(a.v){ run++; if(run >= 8){ heard = true; } lastV = a.t; } else run = 0; }
+  if(!heard){ if(el) el.textContent = 'Жду ответа… запись остановится сама после того, как человек договорит.'; return; }
+  const quiet = now - lastV;
+  if(el) el.textContent = quiet > .8 ? `Тишина — закончу через ${Math.max(0, 2.5 - quiet).toFixed(1).replace('.', ',')} с` : 'Говорит…';
+  if(quiet >= 2.5 && now - R.t0 > 3) stopRec(false, Math.min(now, lastV + .6));
 }
 function audioTick(){
   if(!cap.voice) return;
@@ -194,6 +215,7 @@ function liveLoop(){
     const regions = [];
     if(cap.rec) regions.push({t0: cap.rec.t0, t1: now, kind: cap.rec.kind === 'cal' ? 'cal' : 'ans'});
     drawChart($('live'), {lanes, t0, t1: now, regions});
+    if(cap.rec && S.settings.auto) autoStop(now);
     if(cap.rec){ const el = $('recbadge'); el.hidden = false; el.textContent = `● ${cap.rec.kind === 'cal' ? 'Калибровка' : 'Ответ'} ${fmtT(now - cap.rec.t0)}`; const rb = $('rectime'); if(rb) rb.textContent = fmtT(now - cap.rec.t0); }
     else $('recbadge').hidden = true;
     renderChips(F, A, now);
@@ -235,7 +257,7 @@ function startRec(kind){
     cap.rec = {kind, t0: performance.now() / 1000, q: kind === 'cal' ? ($('calq')?.value || '') : ($('qtext')?.value || '').trim(), qtype: $('qtype')?.value || 'relevant'};
     cap.text = [];
     if(S.settings.stt && speechSupported()){
-      speech = new Speech((text, t) => cap.text.push({text, t}), m => { cap.note = m; });
+      speech = new Speech((text, t) => { cap.text.push({text, t}); showLiveText(); }, m => { cap.note = m; showLiveText(); }, () => showLiveText());
       speech.start('ru-RU');
     }
     render();
@@ -253,14 +275,19 @@ function startRec(kind){
   }
   go();
 }
-function stopRec(cancel){
+function showLiveText(){
+  const el = $('livetext'); if(!el) return;
+  const fin = cap.text.map(x => x.text).join(' '), tmp = speech?.interim || '';
+  el.innerHTML = fin || tmp ? `${esc(fin)} <i>${esc(tmp)}</i>` : (cap.note && /речи|Распознавание/.test(cap.note) ? esc(cap.note) : 'Слушаю… слова появятся здесь, пока человек говорит.');
+}
+function stopRec(cancel, tEnd){
   const R = cap.rec; if(!R) return;
   cap.rec = null; speech?.stop();
   if(cancel){ render(); return; }
-  const t1 = performance.now() / 1000;
+  const t1 = tEnd || performance.now() / 1000;
   if(t1 - R.t0 < 3){ cap.note = 'Запись слишком короткая: нужно хотя бы 3 секунды, лучше 8–15.'; render(); return; }
   busy = true; render();
-  setTimeout(() => {
+  requestAnimationFrame(() => setTimeout(() => {
     const seg = {t0: R.t0, t1, frames: cap.frames.filter(f => f.t >= R.t0 && f.t <= t1).map(f => ({...f})), audio: cap.audio.filter(a => a.t >= R.t0 && a.t <= t1).map(a => ({...a})), text: cap.text.slice()};
     seg.textF = seg.text.length ? textFeatures(seg.text, R.t0, t1 - R.t0) : null;
     busy = false;
@@ -279,7 +306,7 @@ function stopRec(cancel){
         lastReport = rep; render(); showReport(rep);
       }
     }catch(e){ cap.note = 'Ошибка анализа: ' + (e.message || e); console.error(e); render(); }
-  }, 350);
+  }, 30));
 }
 function finishCalibration(){
   S.profile = AN.buildProfile(calib, {cam: cap.camLabel});
@@ -300,7 +327,9 @@ function render(){
     renderProfile(); return;
   }
   const recBtn = (label, kind) => cap.rec
-    ? `<button class="red recbtn" id="stop">■ Ответ закончен · <span id="rectime">0,0 с</span></button>`
+    ? `<button class="red recbtn" id="stop">■ Ответ закончен · <span id="rectime">0,0 с</span></button>
+       ${S.settings.auto ? '<p class="note" id="autonote">Запись остановится сама, когда человек замолчит на 2,5 с.</p>' : ''}
+       ${S.settings.stt && speechSupported() ? '<p class="livetext" id="livetext"></p>' : ''}`
     : `<button class="red recbtn" id="rec" data-k="${kind}">${label}</button>`;
   if(!S.profile){
     const n = calib.length;
@@ -326,6 +355,7 @@ function render(){
   }
   const rb = $('rec'); if(rb) rb.onclick = () => startRec(rb.dataset.k);
   const sb = $('stop'); if(sb) sb.onclick = () => stopRec();
+  showLiveText();
   const cf = $('calfin'); if(cf) cf.onclick = finishCalibration;
   const cd = $('caldel'); if(cd) cd.onclick = () => { calib.pop(); render(); };
   renderProfile();
@@ -342,6 +372,7 @@ function renderProfile(){
     ['Пауза перед ответом', s('latency', SFk('latency'))], ['Скачки взгляда', s('sacc', SFk('sacc'))], ['Микровыражения', s('micro', SFk('micro'))]
   ];
   el.innerHTML = `<div class="card"><div class="rowh"><h3>Личная норма</h3><span class="note">${P.nSegs} записи · ${Math.round(P.dur)} с${P.voiced ? '' : ' · без голоса'}</span></div>
+    ${P.ver !== AN.PROFILE_VER ? '<p class="warn">Голос в этой версии измеряется точнее, чем когда делалась норма. Нажмите «Перекалибровать», иначе голосовые отклонения будут неточными.</p>' : ''}
     <div class="kv">${items.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
     <div class="row"><button class="alt" id="recal">Перекалибровать</button><button class="alt" id="reset">${cap.confirmReset ? 'Точно стереть всё?' : 'Новый человек: стереть профиль и историю'}</button></div></div>`;
   $('recal').onclick = () => { S.profile = null; calib = []; save(); render(); };
@@ -406,7 +437,7 @@ function renderHistory(){
 /* ---------- settings ---------- */
 function bindSettings(){
   const st = S.settings;
-  for(const k of ['mic', 'hands', 'stt', 'tts']){ const el = $('set-' + k); el.checked = !!st[k]; el.onchange = () => { st[k] = el.checked; save(); if(k === 'hands' && el.checked) loadHands(); render(); }; }
+  for(const k of ['mic', 'hands', 'stt', 'tts', 'auto']){ const el = $('set-' + k); el.checked = !!st[k]; el.onchange = () => { st[k] = el.checked; save(); if(k === 'hands' && el.checked) loadHands(); render(); }; }
   if(!speechSupported()){ $('set-stt').disabled = true; $('stt-note').textContent = 'Этот браузер не умеет распознавать речь.'; }
   if(!('speechSynthesis' in window)) $('set-tts').disabled = true;
   $('set-res').value = st.res; $('set-res').onchange = e => { st.res = e.target.value; save(); if(cap.stream){ stopCam(true); startCam(); } };

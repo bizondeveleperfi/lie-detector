@@ -3,17 +3,23 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const speechSupported = () => !!SR;
 
 export class Speech {
-  constructor(onText, onError){ this.onText = onText; this.onError = onError; this.on = false; }
+  constructor(onText, onError, onInterim){ this.onText = onText; this.onError = onError; this.onInterim = onInterim; this.on = false; this.interim = ''; }
   start(lang = 'ru-RU'){
     if(!SR) return false;
     this.on = true; this.lang = lang; this.go(); return true;
   }
   go(){
     const r = this.r = new SR();
-    r.lang = this.lang; r.continuous = true; r.interimResults = false;
+    r.lang = this.lang; r.continuous = true; r.interimResults = true;
     r.onresult = e => {
-      for(let i = e.resultIndex; i < e.results.length; i++)
-        if(e.results[i].isFinal) this.onText(e.results[i][0].transcript, performance.now() / 1000);
+      if(!this.on) return;
+      let tmp = '';
+      for(let i = e.resultIndex; i < e.results.length; i++){
+        const txt = e.results[i][0].transcript;
+        if(e.results[i].isFinal) this.onText(txt, performance.now() / 1000); else tmp += txt;
+      }
+      // text appears while the person is still talking, not only after a pause
+      this.interim = tmp.trim(); this.interimT = performance.now() / 1000; this.onInterim?.(this.interim);
     };
     r.onerror = e => {
       if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){ this.on = false; this.onError?.('Распознавание речи запрещено в этом браузере.'); }
@@ -22,7 +28,12 @@ export class Speech {
     r.onend = () => { if(this.on) setTimeout(() => { if(this.on) try{ this.go(); }catch(e){} }, 120); };
     try{ r.start(); }catch(e){}
   }
-  stop(){ this.on = false; try{ this.r?.stop(); }catch(e){} }
+  // keep words that were heard but not yet confirmed, then stop at once without waiting for the server
+  stop(){
+    if(this.on && this.interim) this.onText(this.interim, this.interimT || performance.now() / 1000);
+    this.on = false; this.interim = '';
+    try{ this.r?.abort(); }catch(e){ try{ this.r?.stop(); }catch(e2){} }
+  }
 }
 
 const FILLERS = ['э', 'ээ', 'эээ', 'эм', 'эмм', 'мм', 'ммм', 'ну', 'типа', 'короче', 'значит', 'вот', 'как бы', 'это самое', 'так сказать', 'в общем', 'um', 'uh', 'like'];

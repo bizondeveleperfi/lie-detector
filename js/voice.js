@@ -30,7 +30,13 @@ export class Voice {
     return s;
   }
   pitch(){
-    const b = this.buf, minL = this.minL, maxL = this.maxL, N = b.length - maxL, r = this.r;
+    // decimate to ~16 kHz first: same pitch range, about 9x less work on a phone
+    const D = this.D || (this.D = Math.max(1, Math.round(this.sr / 16000)));
+    const sr = this.sr / D, src = this.buf, n = Math.floor(src.length / D);
+    const b = this.dbuf || (this.dbuf = new Float32Array(n));
+    for(let i = 0; i < n; i++){ let x = 0; for(let j = 0; j < D; j++) x += src[i * D + j]; b[i] = x / D; }
+    const minL = Math.floor(sr / 450), maxL = Math.min(Math.floor(sr / 70), n >> 1), N = n - maxL;
+    const r = this.r;
     let e0 = 0; for(let i = 0; i < N; i++) e0 += b[i] * b[i];
     let eL = 0; for(let i = minL; i < minL + N; i++) eL += b[i] * b[i];
     let best = 0;
@@ -38,7 +44,7 @@ export class Voice {
     for(let l = minL; l <= maxL; l++){
       let c = 0; for(let i = 0; i < N; i++) c += b[i] * b[i + l];
       const v = c / Math.sqrt(e0 * eL + 1e-12); r[l] = v; if(v > best) best = v;
-      eL += -b[l] * b[l] + (l + N < b.length ? b[l + N] * b[l + N] : 0);
+      eL += -b[l] * b[l] + (l + N < n ? b[l + N] * b[l + N] : 0);
     }
     if(best < .45) return {f0: 0, r: best};
     // the first strong peak avoids picking a multiple of the true period
@@ -47,7 +53,7 @@ export class Voice {
     if(!L) return {f0: 0, r: best};
     const a = r[L - 1], m = r[L], c = r[L + 1], den = a - 2 * m + c;
     const d = den ? .5 * (a - c) / den : 0;
-    return {f0: this.sr / (L + Math.max(-1, Math.min(1, d))), r: m};
+    return {f0: sr / (L + Math.max(-1, Math.min(1, d))), r: m};
   }
 }
 function spectral(db, sr){
